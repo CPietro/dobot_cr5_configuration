@@ -58,17 +58,17 @@ cr5_gazebo/
 |   |-- sim_zedgazebo_full.launch.py
 |   \-- sim_zedgazebo_full_auto.launch.py
 |-- models/                 # Custom Gazebo SDF models and collision meshes
-|   |-- plant/              # Single mesh plant model
-|   |-- plant_1_wpot_ac/    # Accurate mesh collision potted plant variant 1
-|   |-- plant_2_wpot_ac/    # Accurate mesh collision potted plant variant 2
-|   |-- plant_3_wpot_ac/    # Accurate mesh collision potted plant variant 3
-|   |-- pot_flower/         # Flower pot base and soil visual meshes
-|   |-- labtop_mac_1/       # MacBook table obstacle
-|   |-- lamp_table_small/   # Table lamp obstacle
-|   \-- recycle_bin_red/    # Recycling bin obstacle
+|   |-- plant/
+|   |-- plant_1_wpot_ac/
+|   |-- plant_2_wpot_ac/
+|   |-- plant_3_wpot_ac/
+|   |-- pot_flower/
+|   |-- labtop_mac_1/
+|   |-- lamp_table_small/
+|   \-- recycle_bin_red/
 |-- rviz/                   # Visualization configurations
-|   |-- zed_perception.rviz # Perception and camera overlay layout
-|   \-- moveit_zed.rviz     # Full MoveIt planning scene layout
+|   |-- zed_perception.rviz
+|   \-- moveit_zed.rviz
 |-- src/                    # C++ source implementations
 |   |-- gazebo_bbox_publisher.cpp   # Gazebo WorldPlugin (AABB extraction)
 |   |-- oracle_frustum_culling.cpp  # ROS 2 Component (Frustum Culling)
