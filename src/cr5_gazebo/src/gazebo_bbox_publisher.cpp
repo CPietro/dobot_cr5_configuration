@@ -1,6 +1,7 @@
 #include <cmath>
 #include <functional>
 #include <string>
+#include <unordered_set>
 #include <gazebo/gazebo.hh>
 #include <gazebo/physics/physics.hh>
 #include <gazebo_ros/node.hpp>
@@ -84,11 +85,37 @@ public:
 
       // Sanity check: if collision shapes are missing, broken, or uninitialized,
       // Gazebo returns garbage, infinite, NaN, or inverted values (e.g., 2e17). We ignore these.
-      if (!std::isfinite(bmin.X()) || !std::isfinite(bmin.Y()) || !std::isfinite(bmin.Z()) ||
-          !std::isfinite(bmax.X()) || !std::isfinite(bmax.Y()) || !std::isfinite(bmax.Z()) ||
-          std::abs(bmin.X()) > 1000.0 || std::abs(bmin.Y()) > 1000.0 || std::abs(bmin.Z()) > 1000.0 ||
-          std::abs(bmax.X()) > 1000.0 || std::abs(bmax.Y()) > 1000.0 || std::abs(bmax.Z()) > 1000.0 ||
-          bmin.X() > bmax.X() || bmin.Y() > bmax.Y() || bmin.Z() > bmax.Z()) {
+      if (IsInvalidBBox(world_bbox)) {
+        if (warned_invalid_models_.find(model->GetName()) == warned_invalid_models_.end()) {
+          bool has_collision = false;
+          bool only_plane_shapes = true;
+          std::string bad_links;
+          for (const auto & link : model->GetLinks()) {
+            if (!link) continue;
+            for (const auto & col : link->GetCollisions()) {
+              if (!col) continue;
+              has_collision = true;
+              const auto shape = col->GetShape();
+              if (!shape || !shape->HasType(physics::Base::PLANE_SHAPE)) {
+                only_plane_shapes = false;
+              }
+            }
+            if (IsInvalidBBox(link->BoundingBox())) {
+              if (!bad_links.empty()) bad_links += ", ";
+              bad_links += link->GetName();
+            }
+          }
+          if (!(has_collision && only_plane_shapes) &&
+              warned_invalid_models_.insert(model->GetName()).second) {
+            RCLCPP_WARN(
+              ros_node_->get_logger(),
+              "Ignoring model '%s' due to invalid AABB: min=(%.3g, %.3g, %.3g), max=(%.3g, %.3g, %.3g), bad_links=[%s]",
+              model->GetName().c_str(),
+              bmin.X(), bmin.Y(), bmin.Z(),
+              bmax.X(), bmax.Y(), bmax.Z(),
+              bad_links.empty() ? "none" : bad_links.c_str());
+          }
+        }
         continue;
       }
       
@@ -123,6 +150,17 @@ public:
   }
 
 private:
+  static bool IsInvalidBBox(const ignition::math::AxisAlignedBox & bbox)
+  {
+    const auto & bmin = bbox.Min();
+    const auto & bmax = bbox.Max();
+    return !std::isfinite(bmin.X()) || !std::isfinite(bmin.Y()) || !std::isfinite(bmin.Z()) ||
+           !std::isfinite(bmax.X()) || !std::isfinite(bmax.Y()) || !std::isfinite(bmax.Z()) ||
+           std::abs(bmin.X()) > 1000.0 || std::abs(bmin.Y()) > 1000.0 || std::abs(bmin.Z()) > 1000.0 ||
+           std::abs(bmax.X()) > 1000.0 || std::abs(bmax.Y()) > 1000.0 || std::abs(bmax.Z()) > 1000.0 ||
+           bmin.X() > bmax.X() || bmin.Y() > bmax.Y() || bmin.Z() > bmax.Z();
+  }
+
   physics::WorldPtr world_;
   gazebo_ros::Node::SharedPtr ros_node_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr pub_;
@@ -131,6 +169,7 @@ private:
   common::Time last_publish_time_;
   common::Time max_sim_time_;
   std::string frame_id_{"gazebo_world"};
+  std::unordered_set<std::string> warned_invalid_models_;
 };
 
 GZ_REGISTER_WORLD_PLUGIN(GazeboBBoxPublisher)
